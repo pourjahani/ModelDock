@@ -1,0 +1,175 @@
+[
+  {
+    "id": "ideogram-46-comfy-lowvram",
+    "title": "Ideogram 4.6 Dev — ComfyUI (8 GB+ VRAM / GGUF & W4A8)",
+    "description": "Low-VRAM ComfyUI setup pairing community GGUF/W4A8 weights with Qwen3-VL-8B INT8 encoder, flux2 VAE reuse, and both T2I and Edit workflows.",
+    "tasks": ["text-to-image", "image-to-image", "image-editing"],
+    "target_app": "comfyui",
+    "min_vram_gb": 6.0,
+    "recommended_max_vram_gb": 16.0,
+    "source_org": "ideogram-ai",
+    "source_repo": "realrebelai/Ideogram-4.6-Dev_GGUFs",
+    "gated": false,
+    "license_url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/blob/main/model_licenses/LICENSE-IDEOGRAM-4-6-NON-COMMERCIAL",
+    "notes": [
+      "Reuses existing models/vae/flux2 and custom_nodes/ComfyUI-GGUF automatically when already present.",
+      "Official text encoder qwen3vl_8b_int8_convrot.safetensors lives in the gated ideogram-ai/Ideogram-4.6-dev-Comfy repo (accept license + add HF token in Settings)."
+    ],
+    "file_slots": [
+      {
+        "role": "Diffusion Model (Q4_K_M GGUF)",
+        "repo_id": "realrebelai/Ideogram-4.6-Dev_GGUFs",
+        "file_path": "ideogram-4.6-dev-Q4_K_M.gguf",
+        "comfy_subdir": "diffusion_models",
+        "size_hint_gb": 7.6,
+        "optional": false,
+        "reuse_match_terms": ["ideogram-4.6-dev-q4"]
+      },
+      {
+        "role": "Text Encoder (Qwen3-VL-8B INT8)",
+        "repo_id": "ideogram-ai/Ideogram-4.6-dev-Comfy",
+        "file_path": "text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+        "comfy_subdir": "text_encoders",
+        "size_hint_gb": 8.7,
+        "optional": false,
+        "reuse_match_terms": ["qwen3vl_8b_int8", "qwen3vl_8b_bf16"]
+      },
+      {
+        "role": "VAE (flux2)",
+        "repo_id": "ideogram-ai/Ideogram-4.6-dev-Comfy",
+        "file_path": "vae/flux2-vae.safetensors",
+        "comfy_subdir": "vae",
+        "size_hint_gb": 0.3,
+        "optional": false,
+        "reuse_match_terms": ["flux2-vae", "flux2"]
+      },
+      {
+        "role": "Magic Prompt LoRA (Optional)",
+        "repo_id": "ideogram-ai/Ideogram-4.6-dev-Comfy",
+        "file_path": "loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+        "comfy_subdir": "loras",
+        "size_hint_gb": 0.8,
+        "optional": true,
+        "reuse_match_terms": ["magic_prompt_lora"]
+      },
+      {
+        "role": "T2I Workflow JSON",
+        "repo_id": "realrebelai/Ideogram-4.6-Dev_GGUFs",
+        "file_path": "Ideogram 4.6 dev (Workflow).json",
+        "comfy_subdir": "workflows",
+        "size_hint_gb": 0.0,
+        "optional": false,
+        "reuse_match_terms": []
+      },
+      {
+        "role": "Image Edit Workflow JSON",
+        "repo_id": "realrebelai/Ideogram-4.6-Dev_GGUFs",
+        "file_path": "ideogram 4.6 Dev (EDIT WORKFLOW).json",
+        "comfy_subdir": "workflows",
+        "size_hint_gb": 0.0,
+        "optional": false,
+        "reuse_match_terms": []
+      }
+    ],
+    "custom_nodes": [
+      {
+        "name": "ComfyUI-GGUF",
+        "github_url": "https://github.com/molbal/ComfyUI-GGUF",
+        "archive_url": "https://github.com/molbal/ComfyUI-GGUF/archive/refs/heads/main.zip",
+        "install_requirements": true
+      }
+    ],
+    "python_packages": [],
+    "workflow_template_id": "ideogram-46"
+  },
+  {
+    "id": "ideogram-46-comfy-official",
+    "title": "Ideogram 4.6 Dev — Official ComfyUI (INT8 / BF16)",
+    "description": "Official gated ideogram-ai/Ideogram-4.6-dev-Comfy package with native INT8 ConvRot or full BF16 weights, Qwen3-VL-8B encoder, Magic Prompt LoRA, and flux2 VAE.",
+    "tasks": ["text-to-image", "image-to-image", "image-editing"],
+    "target_app": "comfyui",
+    "min_vram_gb": 16.0,
+    "recommended_max_vram_gb": null,
+    "source_org": "ideogram-ai",
+    "source_repo": "ideogram-ai/Ideogram-4.6-dev-Comfy",
+    "gated": true,
+    "license_url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/blob/main/model_licenses/LICENSE-IDEOGRAM-4-6-NON-COMMERCIAL",
+    "notes": [
+      "Requires accepting the license on huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy and entering your HF token in Settings.",
+      "Recommended for 16-24 GB+ GPUs (INT8 ConvRot ~18 GB combined) or 48 GB+ GPUs (BF16)."
+    ],
+    "file_slots": [
+      {
+        "role": "Diffusion Model (INT8 ConvRot)",
+        "repo_id": "ideogram-ai/Ideogram-4.6-dev-Comfy",
+        "file_path": "diffusion_models/ideogram_4.6_int8_convrot.safetensors",
+        "comfy_subdir": "diffusion_models",
+        "size_hint_gb": 8.9,
+        "optional": false,
+        "reuse_match_terms": ["ideogram_4.6_int8"]
+      },
+      {
+        "role": "Text Encoder (Qwen3-VL-8B INT8)",
+        "repo_id": "ideogram-ai/Ideogram-4.6-dev-Comfy",
+        "file_path": "text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+        "comfy_subdir": "text_encoders",
+        "size_hint_gb": 8.7,
+        "optional": false,
+        "reuse_match_terms": ["qwen3vl_8b_int8"]
+      },
+      {
+        "role": "VAE (flux2)",
+        "repo_id": "ideogram-ai/Ideogram-4.6-dev-Comfy",
+        "file_path": "vae/flux2-vae.safetensors",
+        "comfy_subdir": "vae",
+        "size_hint_gb": 0.3,
+        "optional": false,
+        "reuse_match_terms": ["flux2-vae", "flux2"]
+      },
+      {
+        "role": "Magic Prompt LoRA",
+        "repo_id": "ideogram-ai/Ideogram-4.6-dev-Comfy",
+        "file_path": "loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+        "comfy_subdir": "loras",
+        "size_hint_gb": 0.8,
+        "optional": true,
+        "reuse_match_terms": ["magic_prompt_lora"]
+      }
+    ],
+    "custom_nodes": [],
+    "python_packages": [],
+    "workflow_template_id": "ideogram-46"
+  },
+  {
+    "id": "ideogram-46-diffusers",
+    "title": "Ideogram 4.6 Dev — Standalone Diffusers API",
+    "description": "Provisions an isolated Python venv via portable uv.exe with PyTorch, diffusers main archive, and Ideogram46Pipeline behind a local OpenAI-compatible HTTP bridge.",
+    "tasks": ["text-to-image", "image-to-image"],
+    "target_app": "diffusers",
+    "min_vram_gb": 24.0,
+    "recommended_max_vram_gb": null,
+    "source_org": "ideogram-ai",
+    "source_repo": "ideogram-ai/Ideogram-4.6-dev",
+    "gated": true,
+    "license_url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev",
+    "notes": [
+      "Uses diffusers:Ideogram46Pipeline from GitHub main archive (no Git install required).",
+      "Does not modify system Python; runs in ModelDock-data/venvs/diffusers-ideogram46."
+    ],
+    "file_slots": [],
+    "custom_nodes": [],
+    "python_packages": [
+      "https://github.com/huggingface/diffusers/archive/refs/heads/main.zip",
+      "transformers>=5.18.0",
+      "accelerate",
+      "safetensors",
+      "pillow",
+      "opencv-python-headless",
+      "huggingface_hub",
+      "fastapi",
+      "uvicorn",
+      "python-multipart"
+    ],
+    "workflow_template_id": null
+  }
+]

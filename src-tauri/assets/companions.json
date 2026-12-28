@@ -1,0 +1,262 @@
+[
+  {
+    "id": "ideogram-46",
+    "match_terms": ["ideogram-4.6", "ideogram_4.6", "ideogram4.6", "ideogram46", "ideogram-4-6"],
+    "requires_diffusion_model": true,
+    "items": [
+      {
+        "role": "Text Encoder",
+        "requirement": "required",
+        "name": "Qwen3-VL-8B INT8 ConvRot Text Encoder",
+        "reason": "Ideogram 4.6 encodes prompts using Qwen3-VL-8B. INT8 is selected for GPUs with <= 16 GB VRAM.",
+        "repo_id": "ideogram-ai/Ideogram-4.6-dev-Comfy",
+        "rel_path": "text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+        "comfy_subdir": "text_encoders",
+        "size_bytes": 9350798360,
+        "gated": true,
+        "license_url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/blob/main/model_licenses/LICENSE-IDEOGRAM-4-6-NON-COMMERCIAL",
+        "reuse_match_terms": ["qwen3vl_8b_int8", "qwen3vl_8b_bf16"],
+        "max_vram_gb": 16.0
+      },
+      {
+        "role": "Text Encoder",
+        "requirement": "required",
+        "name": "Qwen3-VL-8B BF16 Text Encoder",
+        "reason": "Full-precision Qwen3-VL-8B text encoder recommended for high-VRAM GPUs (> 16 GB).",
+        "repo_id": "ideogram-ai/Ideogram-4.6-dev-Comfy",
+        "rel_path": "text_encoders/qwen3vl_8b_bf16.safetensors",
+        "comfy_subdir": "text_encoders",
+        "size_bytes": 17534334616,
+        "gated": true,
+        "license_url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/blob/main/model_licenses/LICENSE-IDEOGRAM-4-6-NON-COMMERCIAL",
+        "reuse_match_terms": ["qwen3vl_8b_bf16", "qwen3vl_8b_int8"],
+        "min_vram_gb": 16.1
+      },
+      {
+        "role": "VAE",
+        "requirement": "required",
+        "name": "FLUX.2 VAE (flux2-vae.safetensors)",
+        "reason": "Required latent decoder/encoder for Ideogram 4.6 image generation and editing.",
+        "repo_id": "ideogram-ai/Ideogram-4.6-dev-Comfy",
+        "rel_path": "vae/flux2-vae.safetensors",
+        "comfy_subdir": "vae",
+        "size_bytes": 336211292,
+        "gated": true,
+        "license_url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/blob/main/model_licenses/LICENSE-IDEOGRAM-4-6-NON-COMMERCIAL",
+        "reuse_match_terms": ["flux2-vae", "flux2"]
+      },
+      {
+        "role": "LoRA",
+        "requirement": "optional",
+        "name": "Magic Prompt LoRA (Qwen3-VL-8B)",
+        "reason": "Optional prompt-rewriting adapter that expands short briefs into detailed captions locally.",
+        "repo_id": "ideogram-ai/Ideogram-4.6-dev-Comfy",
+        "rel_path": "loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+        "comfy_subdir": "loras",
+        "size_bytes": 840052936,
+        "gated": true,
+        "license_url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/blob/main/model_licenses/LICENSE-IDEOGRAM-4-6-NON-COMMERCIAL",
+        "reuse_match_terms": ["magic_prompt_lora"]
+      },
+      {
+        "role": "Workflow",
+        "requirement": "recommended",
+        "name": "Ideogram 4.6 Dev T2I Workflow JSON",
+        "reason": "Ready-to-open ComfyUI text-to-image workflow wired for GGUF/INT8 weights.",
+        "repo_id": "realrebelai/Ideogram-4.6-Dev_GGUFs",
+        "rel_path": "Ideogram 4.6 dev (Workflow).json",
+        "comfy_subdir": "workflows",
+        "size_bytes": 170520,
+        "gated": false,
+        "reuse_match_terms": ["ideogram 4.6 dev (workflow)"]
+      },
+      {
+        "role": "Workflow",
+        "requirement": "optional",
+        "name": "Ideogram 4.6 Dev Edit Workflow JSON",
+        "reason": "Ready-to-open ComfyUI image-to-image editing workflow.",
+        "repo_id": "realrebelai/Ideogram-4.6-Dev_GGUFs",
+        "rel_path": "ideogram 4.6 Dev (EDIT WORKFLOW).json",
+        "comfy_subdir": "workflows",
+        "size_bytes": 17935,
+        "gated": false,
+        "reuse_match_terms": ["edit workflow"]
+      }
+    ]
+  },
+  {
+    "id": "flux",
+    "match_terms": ["flux.1", "flux-1", "flux_1", "flux1", "flux-dev", "flux-schnell"],
+    "requires_diffusion_model": true,
+    "items": [
+      {
+        "role": "CLIP",
+        "requirement": "required",
+        "name": "CLIP-L Text Encoder (clip_l.safetensors)",
+        "reason": "FLUX requires dual text encoders (CLIP-L + T5-XXL) to interpret prompts.",
+        "repo_id": "comfyanonymous/flux_text_encoders",
+        "rel_path": "clip_l.safetensors",
+        "comfy_subdir": "text_encoders",
+        "size_bytes": 246144152,
+        "sha256": "660c6f5b1abae9dc498ac2d21e1347d2abdb0cf6c0c0c8576cd796491d9a6cdd",
+        "gated": false,
+        "reuse_match_terms": ["clip_l"]
+      },
+      {
+        "role": "Text Encoder",
+        "requirement": "required",
+        "name": "T5-XXL FP8 Text Encoder",
+        "reason": "Memory-efficient T5-XXL encoder recommended for GPUs with <= 16 GB VRAM.",
+        "repo_id": "comfyanonymous/flux_text_encoders",
+        "rel_path": "t5xxl_fp8_e4m3fn.safetensors",
+        "comfy_subdir": "text_encoders",
+        "size_bytes": 4893934904,
+        "sha256": "7d330da4816157540d6bb7838bf63a0f02f573fc48ca4d8de34bb0cbfd514f09",
+        "gated": false,
+        "reuse_match_terms": ["t5xxl_fp8", "t5xxl_fp16"],
+        "max_vram_gb": 16.0
+      },
+      {
+        "role": "Text Encoder",
+        "requirement": "required",
+        "name": "T5-XXL FP16 Text Encoder",
+        "reason": "Full FP16 T5-XXL encoder recommended for high-VRAM GPUs (> 16 GB).",
+        "repo_id": "comfyanonymous/flux_text_encoders",
+        "rel_path": "t5xxl_fp16.safetensors",
+        "comfy_subdir": "text_encoders",
+        "size_bytes": 9787841024,
+        "sha256": "6e480b09fae049a72d2a8c5fbccb8d3e92febeb233bbe9dfe7256958a9167635",
+        "gated": false,
+        "reuse_match_terms": ["t5xxl_fp16", "t5xxl_fp8"],
+        "min_vram_gb": 16.1
+      },
+      {
+        "role": "VAE",
+        "requirement": "required",
+        "name": "FLUX Autoencoder VAE (ae.safetensors)",
+        "reason": "Required 16-channel autoencoder VAE for FLUX.1 decoding.",
+        "repo_id": "ffxvs/vae-flux",
+        "rel_path": "ae.safetensors",
+        "comfy_subdir": "vae",
+        "size_bytes": 335304388,
+        "sha256": "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38",
+        "gated": false,
+        "reuse_match_terms": ["ae.safetensors", "flux_vae", "flux-vae"]
+      }
+    ]
+  },
+  {
+    "id": "sd35",
+    "match_terms": ["sd3.5", "sd-3.5", "sd3_5", "stable-diffusion-3.5", "stable-diffusion-3"],
+    "requires_diffusion_model": true,
+    "items": [
+      {
+        "role": "CLIP",
+        "requirement": "required",
+        "name": "CLIP-L Text Encoder (clip_l.safetensors)",
+        "reason": "SD 3/3.5 requires CLIP-L alongside CLIP-G and T5-XXL.",
+        "repo_id": "Comfy-Org/stable-diffusion-3.5",
+        "rel_path": "text_encoders/clip_l.safetensors",
+        "comfy_subdir": "text_encoders",
+        "size_bytes": 246144152,
+        "sha256": "660c6f5b1abae9dc498ac2d21e1347d2abdb0cf6c0c0c8576cd796491d9a6cdd",
+        "gated": false,
+        "reuse_match_terms": ["clip_l"]
+      },
+      {
+        "role": "CLIP",
+        "requirement": "required",
+        "name": "CLIP-G Text Encoder (clip_g.safetensors)",
+        "reason": "SD 3/3.5 requires CLIP-G for triple text encoder conditioning.",
+        "repo_id": "Comfy-Org/stable-diffusion-3.5",
+        "rel_path": "text_encoders/clip_g.safetensors",
+        "comfy_subdir": "text_encoders",
+        "size_bytes": 1389382176,
+        "sha256": "ec310df2af79c318e24d20511b601a591ca8cd4f1fce1d8dff822a356bcdb1f4",
+        "gated": false,
+        "reuse_match_terms": ["clip_g"]
+      },
+      {
+        "role": "Text Encoder",
+        "requirement": "required",
+        "name": "T5-XXL FP8 Scaled Text Encoder",
+        "reason": "Recommended scaled FP8 T5-XXL encoder for SD 3.5 prompt comprehension.",
+        "repo_id": "Comfy-Org/stable-diffusion-3.5",
+        "rel_path": "text_encoders/t5xxl_fp8_e4m3fn_scaled.safetensors",
+        "comfy_subdir": "text_encoders",
+        "size_bytes": 5157348688,
+        "sha256": "a498f0485dc9536735258018417c3fd7758dc3bccc0a645feaa472b34955557a",
+        "gated": false,
+        "reuse_match_terms": ["t5xxl_fp8", "t5xxl_fp16"]
+      }
+    ]
+  },
+  {
+    "id": "wan-video",
+    "match_terms": ["wan2.1", "wan-2.1", "wan_2.1", "wan2.2", "wan-2.2", "wan_2.2"],
+    "requires_diffusion_model": true,
+    "items": [
+      {
+        "role": "Text Encoder",
+        "requirement": "required",
+        "name": "UMT5-XXL INT8 ConvRot Text Encoder",
+        "reason": "Multilingual UMT5-XXL encoder required by Wan 2.x video models (INT8 fits low-VRAM GPUs).",
+        "repo_id": "Comfy-Org/Wan-2.1",
+        "rel_path": "split_files/text_encoders/umt5_xxl_int8_convrot.safetensors",
+        "comfy_subdir": "text_encoders",
+        "size_bytes": 5690749617,
+        "sha256": "79e9ab4946df522669350682a59efd9d9cf4f5db84b2e6f7e4e56d3647247c57",
+        "gated": false,
+        "reuse_match_terms": ["umt5_xxl"],
+        "max_vram_gb": 16.0
+      },
+      {
+        "role": "Text Encoder",
+        "requirement": "required",
+        "name": "UMT5-XXL FP16 Text Encoder",
+        "reason": "Full FP16 UMT5-XXL encoder for high-VRAM GPUs running Wan 2.x.",
+        "repo_id": "Comfy-Org/Wan-2.1",
+        "rel_path": "split_files/text_encoders/umt5_xxl_fp16.safetensors",
+        "comfy_subdir": "text_encoders",
+        "size_bytes": 11366399385,
+        "sha256": "7b8850f1961e1cf8a77cca4c964a358d303f490833c6c087d0cff4b2f99db2af",
+        "gated": false,
+        "reuse_match_terms": ["umt5_xxl"],
+        "min_vram_gb": 16.1
+      },
+      {
+        "role": "VAE",
+        "requirement": "required",
+        "name": "Wan 2.1 Video VAE (wan_2.1_vae.safetensors)",
+        "reason": "Required temporal 3D VAE for decoding Wan 2.x latents into video frames.",
+        "repo_id": "Comfy-Org/Wan-2.1",
+        "rel_path": "split_files/vae/wan_2.1_vae.safetensors",
+        "comfy_subdir": "vae",
+        "size_bytes": 253815318,
+        "sha256": "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b",
+        "gated": false,
+        "reuse_match_terms": ["wan_2.1_vae", "wan_vae"]
+      }
+    ]
+  },
+  {
+    "id": "sdxl",
+    "match_terms": ["sdxl", "sd_xl", "sd-xl", "pony-diffusion", "illustrious-xl"],
+    "requires_diffusion_model": false,
+    "items": [
+      {
+        "role": "VAE",
+        "requirement": "recommended",
+        "name": "SDXL FP16-Fix / Official VAE",
+        "reason": "Recommended standalone VAE to avoid NaN/washed-out decoding on SDXL checkpoints.",
+        "repo_id": "stabilityai/sdxl-vae",
+        "rel_path": "sdxl_vae.safetensors",
+        "comfy_subdir": "vae",
+        "size_bytes": 334641164,
+        "sha256": "63aeecb90ff7bc1c115395962d3e803571385b61938377bc7089b36e81e92e2e",
+        "gated": false,
+        "reuse_match_terms": ["sdxl_vae", "sdxl-vae"]
+      }
+    ]
+  }
+]
