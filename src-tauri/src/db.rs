@@ -375,6 +375,7 @@ impl Database {
                     trigger_words,
                     status,
                     contents_summary: Vec::new(),
+                    content_items: Vec::new(),
                     links: Vec::new(),
                 })
             })
@@ -416,11 +417,13 @@ impl Database {
             if m.status != "installed" {
                 m.status = derive_model_status(&m.status, &matched_jobs);
             }
-            m.contents_summary = scan_model_contents(
+            let (summary, items) = scan_model_content_details(
                 std::path::Path::new(&m.install_dir),
                 &m.links,
                 &matched_jobs,
             );
+            m.contents_summary = summary;
+            m.content_items = items;
         }
         Ok(models)
     }
@@ -584,27 +587,251 @@ fn known_content_subdir(path_str: &str) -> Option<String> {
     None
 }
 
-fn count_files_recursive(dir: &std::path::Path, depth: usize) -> usize {
+const CONTENT_PRIORITY: &[&str] = &[
+    "checkpoints",
+    "diffusion_models",
+    "transformer",
+    "unet",
+    "text_encoders",
+    "text_encoder",
+    "text_encoder_2",
+    "clip",
+    "clip_vision",
+    "vae",
+    "loras",
+    "controlnet",
+    "embeddings",
+    "upscale_models",
+    "workflows",
+    "gguf",
+    "safetensors",
+    "ckpt",
+    "scheduler",
+    "tokenizer",
+    "tokenizer_2",
+    "feature_extractor",
+    "safety_checker",
+];
+
+fn role_priority_index(role: &str) -> usize {
+    CONTENT_PRIORITY
+        .iter()
+        .position(|p| p.eq_ignore_ascii_case(role))
+        .unwrap_or(CONTENT_PRIORITY.len() + 1)
+}
+
+fn infer_content_role(rel_path: &str, file_name: &str) -> String {
+    if let Some(sub) = known_content_subdir(rel_path) {
+        return sub;
+    }
+    let clean = file_name
+        .trim_end_matches(".part")
+        .to_ascii_lowercase();
+    if clean.ends_with(".gguf") {
+        "gguf".to_string()
+    } else if clean.ends_with(".safetensors") {
+        "safetensors".to_string()
+    } else if clean.ends_with(".ckpt") {
+        "ckpt".to_string()
+    } else if clean.ends_with(".pt") || clean.ends_with(".pth") || clean.ends_with(".bin") {
+        "weights".to_string()
+    } else if clean.ends_with(".onnx") {
+        "onnx".to_string()
+    } else if clean.ends_with(".json") {
+        "config".to_string()
+    } else {
+        "file".to_string()
+    }
+}
+
+fn collect_disk_items(
+    root: &std::path::Path,
+    dir: &std::path::Path,
+    depth: usize,
+    out: &mut Vec<crate::types::ModelContentItem>,
+) {
     if depth == 0 {
-        return 0;
+        return;
     }
     let Ok(rd) = std::fs::read_dir(dir) else {
-        return 0;
+        return;
     };
-    let mut total = 0usize;
     for entry in rd.flatten() {
-        let path = entry.path();
+        let p = entry.path();
         let name = entry.file_name().to_string_lossy().to_string();
-        if name.starts_with('.') {
+        if name.starts_with('.') || name.to_ascii_lowercase().ends_with(".tmp") {
             continue;
         }
-        if path.is_dir() {
-            total += count_files_recursive(&path, depth - 1);
+        if p.is_dir() {
+            collect_disk_items(root, &p, depth - 1, out);
         } else {
-            total += 1;
+            let rel = p
+                .strip_prefix(root)
+                .unwrap_or(&p)
+                .to_string_lossy()
+                .replace('\\', "/");
+            let is_part = name.to_ascii_lowercase().ends_with(".part");
+            let display_name = if is_part {
+                name[..name.len() - 5].to_string()
+            } else {
+                name.clone()
+            };
+            let folder_path = p
+                .parent()
+                .unwrap_or(root)
+                .to_string_lossy()
+                .to_string();
+            let size_bytes = entry.metadata().map(|m| m.len()).unwrap_or(0);
+            let role = infer_content_role(&rel, &display_name);
+            out.push(crate::types::ModelContentItem {
+                name: display_name,
+                role,
+                rel_path: rel,
+                folder_path,
+                size_bytes,
+                status: if is_part {
+                    "downloading".to_string()
+                } else {
+                    "downloaded".to_string()
+                },
+            });
         }
     }
-    total
+}
+
+pub fn scan_model_content_details(
+    install_dir: &std::path::Path,
+    links: &[TargetLinkRecord],
+    jobs: &[&DownloadJob],
+) -> (Vec<String>, Vec<crate::types::ModelContentItem>) {
+    use std::collections::{BTreeMap, HashSet};
+
+    let mut items: Vec<crate::types::ModelContentItem> = Vec::new();
+    let mut seen_keys: HashSet<String> = HashSet::new();
+
+    // Map jobs by lowercase filename for live status enrichment
+    let mut job_by_name: BTreeMap<String, &DownloadJob> = BTreeMap::new();
+    for j in jobs {
+        job_by_name.insert(j.file_name.to_ascii_lowercase(), j);
+    }
+
+    if install_dir.exists() {
+        let mut disk_items = Vec::new();
+        collect_disk_items(install_dir, install_dir, 4, &mut disk_items);
+        for mut it in disk_items {
+            let key = it.name.to_ascii_lowercase();
+            if let Some(j) = job_by_name.get(&key) {
+                match j.status.as_str() {
+                    "downloading" | "verifying" => it.status = "downloading".to_string(),
+                    "queued" | "paused" => it.status = "pending".to_string(),
+                    "failed" => it.status = "failed".to_string(),
+                    "completed" => it.status = "downloaded".to_string(),
+                    _ => {}
+                }
+                if it.size_bytes == 0 && j.expected_size > 0 {
+                    it.size_bytes = j.expected_size;
+                }
+            }
+            seen_keys.insert(format!("{}:{}", it.role, key));
+            seen_keys.insert(key);
+            items.push(it);
+        }
+    }
+
+    // Add linked companion / ComfyUI target items not already present under install_dir
+    for link in links {
+        let lp = std::path::Path::new(&link.dest_path);
+        let fname = lp
+            .file_name()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| link.dest_path.clone());
+        let key = fname.to_ascii_lowercase();
+        let role = infer_content_role(&link.dest_path, &fname);
+        if seen_keys.contains(&key) || seen_keys.contains(&format!("{role}:{key}")) {
+            continue;
+        }
+        let folder_path = lp
+            .parent()
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_else(|| install_dir.to_string_lossy().to_string());
+        let disk_size = std::fs::metadata(lp).map(|m| m.len()).unwrap_or(0);
+        let (size_bytes, status) = if let Some(j) = job_by_name.get(&key) {
+            let st = match j.status.as_str() {
+                "completed" => "downloaded",
+                "downloading" | "verifying" => "downloading",
+                "failed" => "failed",
+                _ => "pending",
+            };
+            (if disk_size > 0 { disk_size } else { j.expected_size }, st.to_string())
+        } else if lp.exists() {
+            (disk_size, "downloaded".to_string())
+        } else {
+            (0, "pending".to_string())
+        };
+        seen_keys.insert(key);
+        items.push(crate::types::ModelContentItem {
+            name: fname.clone(),
+            role: role.clone(),
+            rel_path: format!("{role}/{fname}"),
+            folder_path,
+            size_bytes,
+            status,
+        });
+    }
+
+    // Add any remaining download jobs not yet on disk or in links
+    for j in jobs {
+        let key = j.file_name.to_ascii_lowercase();
+        if seen_keys.contains(&key) {
+            continue;
+        }
+        let target_str = j
+            .link_dest
+            .as_deref()
+            .unwrap_or(&j.canonical_dest);
+        let role = infer_content_role(target_str, &j.file_name);
+        let folder_path = std::path::Path::new(&j.canonical_dest)
+            .parent()
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_else(|| install_dir.to_string_lossy().to_string());
+        let st = match j.status.as_str() {
+            "completed" => "downloaded",
+            "downloading" | "verifying" => "downloading",
+            "failed" => "failed",
+            _ => "pending",
+        };
+        seen_keys.insert(key);
+        items.push(crate::types::ModelContentItem {
+            name: j.file_name.clone(),
+            role: role.clone(),
+            rel_path: format!("{role}/{}", j.file_name),
+            folder_path,
+            size_bytes: j.expected_size,
+            status: st.to_string(),
+        });
+    }
+
+    items.sort_by(|a, b| {
+        role_priority_index(&a.role)
+            .cmp(&role_priority_index(&b.role))
+            .then_with(|| a.role.cmp(&b.role))
+            .then_with(|| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
+    });
+
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    for it in &items {
+        *counts.entry(it.role.clone()).or_insert(0) += 1;
+    }
+    let mut labels = Vec::new();
+    for key in CONTENT_PRIORITY {
+        if let Some(c) = counts.remove(*key) {
+            labels.push(format!("{key} ({c})"));
+        }
+    }
+    for (key, c) in counts {
+        labels.push(format!("{key} ({c})"));
+    }
+    (labels, items)
 }
 
 pub fn scan_model_contents(
@@ -612,104 +839,7 @@ pub fn scan_model_contents(
     links: &[TargetLinkRecord],
     jobs: &[&DownloadJob],
 ) -> Vec<String> {
-    use std::collections::{BTreeMap, BTreeSet};
-
-    let mut counts: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    let mut root_files: BTreeSet<String> = BTreeSet::new();
-
-    if install_dir.exists() {
-        if let Ok(rd) = std::fs::read_dir(install_dir) {
-            for entry in rd.flatten() {
-                let p = entry.path();
-                let name = entry.file_name().to_string_lossy().to_string();
-                if name.starts_with('.') {
-                    continue;
-                }
-                if p.is_dir() {
-                    let count = count_files_recursive(&p, 2);
-                    if count > 0 {
-                        let key = name.to_ascii_lowercase();
-                        let set = counts.entry(key).or_default();
-                        for i in 0..count {
-                            set.insert(format!("disk:{name}:{i}"));
-                        }
-                    }
-                } else {
-                    root_files.insert(name.to_ascii_lowercase());
-                }
-            }
-        }
-    }
-
-    // Also include planned/linked subfolders so downloading/pending models & companion links show up immediately
-    for link in links {
-        if let Some(sub) = known_content_subdir(&link.dest_path) {
-            let fname = std::path::Path::new(&link.dest_path)
-                .file_name()
-                .map(|s| s.to_string_lossy().to_ascii_lowercase())
-                .unwrap_or_else(|| link.dest_path.to_ascii_lowercase());
-            if !counts.contains_key(&sub) {
-                counts.entry(sub).or_default().insert(format!("file:{fname}"));
-            }
-        }
-    }
-
-    for job in jobs {
-        let maybe_sub = known_content_subdir(&job.canonical_dest)
-            .or_else(|| job.link_dest.as_deref().and_then(known_content_subdir));
-        if let Some(sub) = maybe_sub {
-            if !counts.contains_key(&sub) {
-                counts
-                    .entry(sub)
-                    .or_default()
-                    .insert(format!("job:{}", job.file_name.to_ascii_lowercase()));
-            }
-        } else if root_files.is_empty() {
-            root_files.insert(job.file_name.to_ascii_lowercase());
-        }
-    }
-
-    let priority = [
-        "checkpoints",
-        "diffusion_models",
-        "transformer",
-        "unet",
-        "text_encoders",
-        "text_encoder",
-        "text_encoder_2",
-        "clip",
-        "clip_vision",
-        "vae",
-        "loras",
-        "controlnet",
-        "embeddings",
-        "upscale_models",
-        "workflows",
-        "scheduler",
-        "tokenizer",
-        "tokenizer_2",
-        "feature_extractor",
-        "safety_checker",
-    ];
-
-    let mut labels = Vec::new();
-    for key in priority {
-        if let Some(items) = counts.remove(key) {
-            labels.push(format!("{key} ({})", items.len()));
-        }
-    }
-    for (key, items) in counts {
-        labels.push(format!("{key} ({})", items.len()));
-    }
-    if !root_files.is_empty() {
-        let label = if root_files.len() == 1 {
-            "root (1 file)".to_string()
-        } else {
-            format!("root ({} files)", root_files.len())
-        };
-        labels.push(label);
-    }
-    labels
+    scan_model_content_details(install_dir, links, jobs).0
 }
 
 #[cfg(test)]
@@ -747,6 +877,7 @@ mod tests {
             trigger_words: vec![],
             status: "downloading".into(),
             contents_summary: vec![],
+            content_items: vec![],
             links: vec![],
         };
         db.upsert_installed_model(&model).unwrap();
@@ -777,10 +908,14 @@ mod tests {
         let listed = db.list_installed_models().unwrap();
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].status, "partial");
-        assert!(listed[0].contents_summary.contains(&"unet (1)".to_string()));
+        assert!(listed[0].contents_summary.iter().any(|s| s.starts_with("unet (")));
         assert!(listed[0].contents_summary.contains(&"text_encoders (1)".to_string()));
         assert!(listed[0].contents_summary.contains(&"vae (1)".to_string()));
-        assert!(listed[0].contents_summary.contains(&"root (1 file)".to_string()));
+        assert!(listed[0].contents_summary.contains(&"config (1)".to_string()));
+        assert!(listed[0].content_items.iter().any(|i| i.role == "unet" && i.folder_path.ends_with("unet")));
+        assert!(listed[0].content_items.iter().any(|i| i.role == "vae" && i.folder_path.ends_with("vae")));
+        assert!(listed[0].content_items.iter().any(|i| i.role == "text_encoders" && i.folder_path.ends_with("text_encoders")));
+        assert!(listed[0].content_items.iter().any(|i| i.name == "model_index.json" && i.role == "config"));
     }
 
     #[test]

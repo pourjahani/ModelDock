@@ -282,6 +282,15 @@ export interface TargetLinkRecord {
   link_mode: string;
 }
 
+export interface ModelContentItem {
+  name: string;
+  role: string;
+  rel_path: string;
+  folder_path: string;
+  size_bytes: number;
+  status: string;
+}
+
 export interface InstalledModel {
   id: string;
   source_url: string;
@@ -300,6 +309,7 @@ export interface InstalledModel {
   trigger_words: string[];
   status: string;
   contents_summary: string[];
+  content_items: ModelContentItem[];
   links: TargetLinkRecord[];
 }
 

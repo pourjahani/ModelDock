@@ -9,7 +9,7 @@ use serde_json::Value;
 pub struct SearchParams {
     pub query: String,
     pub source_filter: String, // "all" | "huggingface" | "civitai"
-    pub type_filter: String,   // "all" | "checkpoint" | "lora" | "gguf" | "gguf_llm" | "gguf_diffusion" | "vae" | "controlnet" | "embedding" | "llm" | "workflow"
+    pub type_filter: String,   // "all" | "checkpoint" | "lora" | "safetensors" | "gguf" | "gguf_llm" | "gguf_diffusion" | "vae" | "controlnet" | "embedding" | "llm" | "workflow"
     pub tag_filter: String,    // comma-separated tags
     pub base_model_filter: String,
     pub sort: String,          // "downloads" | "likes" | "newest"
@@ -123,6 +123,9 @@ pub fn build_hf_search_url(endpoint: &str, params: &SearchParams, limit: usize) 
         qp.append_pair("limit", &limit.to_string());
 
         match params.type_filter.as_str() {
+            "safetensors" => {
+                qp.append_pair("filter", "safetensors");
+            }
             "gguf" | "gguf_diffusion" => {
                 qp.append_pair("filter", "gguf");
             }
@@ -310,6 +313,25 @@ pub fn parse_hf_search_json(arr: &[Value], endpoint: &str, params: &SearchParams
         if params.type_filter == "lora" && model_kind == "gguf_llm" {
             continue;
         }
+        if params.type_filter == "safetensors" {
+            let has_st = entry.get("safetensors").is_some()
+                || tags.iter().any(|t| t.eq_ignore_ascii_case("safetensors"))
+                || entry
+                    .get("siblings")
+                    .and_then(Value::as_array)
+                    .map(|sibs| {
+                        sibs.iter().any(|s| {
+                            s.get("rfilename")
+                                .and_then(Value::as_str)
+                                .map(|n| n.to_ascii_lowercase().ends_with(".safetensors"))
+                                .unwrap_or(false)
+                        })
+                    })
+                    .unwrap_or(false);
+            if !has_st {
+                continue;
+            }
+        }
         if params.type_filter == "text_encoder" {
             let blob = format!("{} {} {}", repo_id, tags.join(" "), pipeline_tag).to_ascii_lowercase();
             let is_te = model_kind == "text_encoder"
@@ -459,6 +481,33 @@ pub fn parse_civitai_search_json(data: &Value, params: &SearchParams) -> Vec<Sea
             });
 
         let all_versions = m.get("modelVersions").and_then(Value::as_array);
+
+        if params.type_filter == "safetensors" {
+            let has_st = all_versions
+                .map(|vers| {
+                    vers.iter().any(|v| {
+                        v.get("files")
+                            .and_then(Value::as_array)
+                            .map(|files| {
+                                files.iter().any(|f| {
+                                    let fmt = f
+                                        .get("metadata")
+                                        .and_then(|md| md.get("format"))
+                                        .and_then(Value::as_str)
+                                        .unwrap_or("");
+                                    let fname = f.get("name").and_then(Value::as_str).unwrap_or("");
+                                    fmt.eq_ignore_ascii_case("SafeTensor")
+                                        || fname.to_ascii_lowercase().ends_with(".safetensors")
+                                })
+                            })
+                            .unwrap_or(false)
+                    })
+                })
+                .unwrap_or(false);
+            if !has_st {
+                continue;
+            }
+        }
 
         let size_hint_bytes = all_versions
             .and_then(|vers| vers.first())
@@ -981,5 +1030,77 @@ mod tests {
         let res = parse_hf_search_json(&sample, "https://huggingface.co", &p);
         assert_eq!(res.len(), 1);
         assert_eq!(res[0].model_kind, "text_encoder");
+    }
+
+    #[test]
+    fn filters_safetensors_on_hf_and_civitai() {
+        let p_hf = SearchParams {
+            query: "".into(),
+            source_filter: "huggingface".into(),
+            type_filter: "safetensors".into(),
+            tag_filter: "".into(),
+            base_model_filter: "".into(),
+            sort: "downloads".into(),
+            limit: 10,
+        };
+        let hf_url = build_hf_search_url("https://huggingface.co", &p_hf, 10);
+        assert!(hf_url.contains("filter=safetensors"), "Expected filter=safetensors in {hf_url}");
+
+        let hf_sample = vec![
+            serde_json::json!({
+                "id": "org/st-model",
+                "downloads": 500,
+                "likes": 10,
+                "pipeline_tag": "text-to-image",
+                "tags": ["diffusers"],
+                "siblings": [{ "rfilename": "model.safetensors" }]
+            }),
+            serde_json::json!({
+                "id": "org/gguf-only",
+                "downloads": 600,
+                "likes": 12,
+                "pipeline_tag": "text-generation",
+                "tags": ["gguf"],
+                "siblings": [{ "rfilename": "model-Q4_K_M.gguf" }]
+            }),
+        ];
+        let hf_res = parse_hf_search_json(&hf_sample, "https://huggingface.co", &p_hf);
+        assert_eq!(hf_res.len(), 1);
+        assert_eq!(hf_res[0].id, "hf:org/st-model");
+
+        let civ_sample = serde_json::json!({
+            "items": [
+                {
+                    "id": 1,
+                    "name": "SafeTensor Model",
+                    "type": "Checkpoint",
+                    "availability": "Public",
+                    "creator": { "username": "u1" },
+                    "tags": [],
+                    "stats": { "downloadCount": 100, "thumbsUpCount": 5 },
+                    "modelVersions": [{
+                        "baseModel": "SDXL 1.0",
+                        "files": [{ "name": "model.safetensors", "metadata": { "format": "SafeTensor" }, "sizeKB": 6500000.0 }]
+                    }]
+                },
+                {
+                    "id": 2,
+                    "name": "Pickle Only Model",
+                    "type": "Checkpoint",
+                    "availability": "Public",
+                    "creator": { "username": "u2" },
+                    "tags": [],
+                    "stats": { "downloadCount": 200, "thumbsUpCount": 9 },
+                    "modelVersions": [{
+                        "baseModel": "SD 1.5",
+                        "files": [{ "name": "model.ckpt", "metadata": { "format": "PickleTensor" }, "sizeKB": 4000000.0 }]
+                    }]
+                }
+            ]
+        });
+        let p_civ = SearchParams { source_filter: "civitai".into(), ..p_hf };
+        let civ_res = parse_civitai_search_json(&civ_sample, &p_civ);
+        assert_eq!(civ_res.len(), 1);
+        assert_eq!(civ_res[0].id, "civitai:1");
     }
 }

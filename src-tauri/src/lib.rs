@@ -547,6 +547,7 @@ async fn start_install_plan(
         trigger_words: plan.trigger_words.clone(),
         status: initial_status,
         contents_summary: Vec::new(),
+        content_items: Vec::new(),
         links: vec![],
     };
     let _ = state.db.upsert_installed_model(&initial_model);

@@ -369,6 +369,16 @@ pub struct TargetLinkRecord {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModelContentItem {
+    pub name: String,
+    pub role: String,
+    pub rel_path: String,
+    pub folder_path: String,
+    pub size_bytes: u64,
+    pub status: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InstalledModel {
     pub id: String,
     pub source_url: String,
@@ -391,6 +401,8 @@ pub struct InstalledModel {
     pub status: String,
     #[serde(default)]
     pub contents_summary: Vec<String>,
+    #[serde(default)]
+    pub content_items: Vec<ModelContentItem>,
     pub links: Vec<TargetLinkRecord>,
 }
 

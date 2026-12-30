@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { SquaresFour } from '@phosphor-icons/react/dist/csr/SquaresFour';
@@ -20,6 +20,7 @@ import { ArrowsClockwise } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
 import { ShieldCheck } from '@phosphor-icons/react/dist/csr/ShieldCheck';
 import { Warning } from '@phosphor-icons/react/dist/csr/Warning';
 import { CaretDown } from '@phosphor-icons/react/dist/csr/CaretDown';
+import { CaretRight } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { CaretUp } from '@phosphor-icons/react/dist/csr/CaretUp';
 import { api } from './lib/ipc';
 import {
@@ -77,6 +78,7 @@ export default function App() {
   const [logs, setLogs] = useState<LogEvent[]>([]);
   const [logOpen, setLogOpen] = useState(true);
   const [selectedJobIds, setSelectedJobIds] = useState<string[]>([]);
+  const [expandedModelIds, setExpandedModelIds] = useState<string[]>([]);
   const [deleteConfirmIds, setDeleteConfirmIds] = useState<string[] | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [installingTool, setInstallingTool] = useState<string | null>(null);
@@ -1366,6 +1368,7 @@ export default function App() {
                     { id: 'checkpoint', label: 'Checkpoint' },
                     { id: 'lora', label: 'LoRA' },
                     { id: 'text_encoder', label: 'Text Encoder' },
+                    { id: 'safetensors', label: 'SafeTensors' },
                     { id: 'gguf', label: 'GGUF' },
                     { id: 'gguf_llm', label: 'GGUF LLM' },
                     { id: 'gguf_diffusion', label: 'GGUF Diff.' },
@@ -2207,123 +2210,252 @@ export default function App() {
                           </td>
                         </tr>
                       )}
-                      {library.map((m, idx) => (
-                        <tr
-                          key={m.id}
-                          style={idx > 0 ? { borderTop: '1px solid var(--border-hairline)' } : undefined}
-                        >
-                          <td className="py-3 px-4">
-                            <div className="font-medium flex items-center gap-1.5 flex-wrap" style={{ color: 'var(--text-primary)' }}>
-                              <span>{m.display_name}</span>
-                              {m.base_model && (
-                                <span className="badge-neutral px-1.5 py-0.2 rounded text-[11px]">
-                                  {m.base_model}
-                                </span>
-                              )}
-                            </div>
-                            <div className="font-mono-tech text-[11px]" style={{ color: 'var(--text-muted)' }}>{m.repo_id}</div>
-                            {m.contents_summary && m.contents_summary.length > 0 && (
-                              <div className="flex flex-wrap items-center gap-1 mt-1.5">
-                                {m.contents_summary.map((part) => (
-                                  <span
-                                    key={part}
-                                    className="badge-neutral px-1.5 py-0.2 rounded font-mono-tech text-[10px]"
-                                    title="Subfolder / contents inside this model"
-                                  >
-                                    {part}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                            {m.trigger_words && m.trigger_words.length > 0 && (
-                              <div className="flex flex-wrap items-center gap-1 mt-1">
-                                {m.trigger_words.slice(0, 4).map((tw) => (
-                                  <span key={tw} className="badge-info px-1.5 py-0.2 rounded-full font-mono-tech text-[10px]">
-                                    {tw}
-                                  </span>
-                                ))}
-                                <button
-                                  onClick={() => copyToClipboard(`lib-${m.id}`, m.trigger_words.join(', '))}
-                                  className="underline cursor-pointer text-[11px]"
-                                  style={{ color: 'var(--info-fg)' }}
-                                >
-                                  Copy triggers
-                                </button>
-                              </div>
-                            )}
-                          </td>
-                          <td className="py-3 px-3" style={{ color: 'var(--text-muted)' }}>{m.task_type}</td>
-                          <td className="py-3 px-3 font-mono-tech">{formatBytes(m.total_bytes)}</td>
-                          <td className="py-3 px-3">
-                            <span className="badge-info px-2 py-0.5 rounded-full text-[11px]">{m.runtime}</span>
-                          </td>
-                          <td className="py-3 px-3">
-                            {(() => {
-                              const st = m.status || 'installed';
-                              if (st === 'downloading') {
-                                return (
-                                  <span className="badge-info px-2 py-0.5 rounded-full text-[11px]">
-                                    Downloading
-                                  </span>
-                                );
-                              }
-                              if (st === 'pending') {
-                                return (
-                                  <span className="badge-warn px-2 py-0.5 rounded-full text-[11px]">
-                                    Pending
-                                  </span>
-                                );
-                              }
-                              if (st === 'partial') {
-                                return (
-                                  <span className="badge-warn px-2 py-0.5 rounded-full text-[11px]">
-                                    Partial
-                                  </span>
-                                );
-                              }
-                              if (st === 'failed') {
-                                return (
-                                  <span className="badge-err px-2 py-0.5 rounded-full text-[11px]">
-                                    Failed
-                                  </span>
-                                );
-                              }
-                              return (
-                                <span className={`${m.sha256_verified ? 'badge-ok' : 'badge-neutral'} px-2 py-0.5 rounded-full text-[11px]`}>
-                                  {m.sha256_verified ? 'SHA-256 Verified' : 'Installed'}
-                                </span>
-                              );
-                            })()}
-                          </td>
-                          <td className="py-3 px-4 text-right whitespace-nowrap space-x-1">
-                            {m.install_dir && (
-                              <button
-                                onClick={() =>
-                                  void api
-                                    .openLocalFolder(m.install_dir)
-                                    .catch((e) => notify(`Open folder failed: ${String(e)}`))
-                                }
-                                className="btn-secondary p-1.5"
-                                title="Open folder"
-                              >
-                                <FolderOpen size={13} />
-                              </button>
-                            )}
-                            <button
-                              onClick={() =>
-                                void api
-                                  .deleteInstalledModel(m.id, false)
-                                  .then(() => api.listInstalledModels().then(setLibrary))
-                                  .then(() => notify('Removed entry from ModelDock catalog'))
-                              }
-                              className="btn-secondary p-1.5"
-                              title="Remove from catalog"
+                      {library.map((m, idx) => {
+                        const isExpanded = expandedModelIds.includes(m.id);
+                        const roleGroups: Array<{ role: string; count: number; folderPath: string }> = [];
+                        for (const item of m.content_items || []) {
+                          const existing = roleGroups.find((g) => g.role === item.role);
+                          if (existing) {
+                            existing.count += 1;
+                          } else {
+                            roleGroups.push({
+                              role: item.role,
+                              count: 1,
+                              folderPath: item.folder_path || m.install_dir,
+                            });
+                          }
+                        }
+                        const toggleExpand = () =>
+                          setExpandedModelIds((prev) =>
+                            prev.includes(m.id) ? prev.filter((id) => id !== m.id) : [...prev, m.id],
+                          );
+                        return (
+                          <Fragment key={m.id}>
+                            <tr
+                              onClick={toggleExpand}
+                              className="cursor-pointer hover-row transition-colors"
+                              style={idx > 0 ? { borderTop: '1px solid var(--border-hairline)' } : undefined}
+                              title="Click to expand/collapse downloaded files"
                             >
-                              <Trash size={13} />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
+                              <td className="py-3 px-4">
+                                <div className="font-medium flex items-center gap-1.5 flex-wrap" style={{ color: 'var(--text-primary)' }}>
+                                  <span style={{ color: 'var(--text-muted)' }}>
+                                    {isExpanded ? <CaretDown size={13} /> : <CaretRight size={13} />}
+                                  </span>
+                                  <span>{m.display_name}</span>
+                                  {m.base_model && (
+                                    <span className="badge-neutral px-1.5 py-0.2 rounded text-[11px]">
+                                      {m.base_model}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="font-mono-tech text-[11px] pl-5" style={{ color: 'var(--text-muted)' }}>
+                                  {m.repo_id}
+                                </div>
+                                {roleGroups.length > 0 && (
+                                  <div className="flex flex-wrap items-center gap-1 mt-1.5 pl-5">
+                                    {roleGroups.map((g) => (
+                                      <button
+                                        key={g.role}
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          void api
+                                            .openLocalFolder(g.folderPath)
+                                            .catch((err) => notify(`Open folder failed: ${String(err)}`));
+                                        }}
+                                        className="badge-neutral px-1.5 py-0.2 rounded font-mono-tech text-[10px] inline-flex items-center gap-1 cursor-pointer hover:opacity-80"
+                                        title={`Open ${g.role} folder: ${g.folderPath}`}
+                                      >
+                                        <FolderOpen size={10} />
+                                        {g.role} ({g.count})
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                                {m.trigger_words && m.trigger_words.length > 0 && (
+                                  <div className="flex flex-wrap items-center gap-1 mt-1 pl-5">
+                                    {m.trigger_words.slice(0, 4).map((tw) => (
+                                      <span key={tw} className="badge-info px-1.5 py-0.2 rounded-full font-mono-tech text-[10px]">
+                                        {tw}
+                                      </span>
+                                    ))}
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        copyToClipboard(`lib-${m.id}`, m.trigger_words.join(', '));
+                                      }}
+                                      className="underline cursor-pointer text-[11px]"
+                                      style={{ color: 'var(--info-fg)' }}
+                                    >
+                                      Copy triggers
+                                    </button>
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-3 px-3" style={{ color: 'var(--text-muted)' }}>{m.task_type}</td>
+                              <td className="py-3 px-3 font-mono-tech">{formatBytes(m.total_bytes)}</td>
+                              <td className="py-3 px-3">
+                                <span className="badge-info px-2 py-0.5 rounded-full text-[11px]">{m.runtime}</span>
+                              </td>
+                              <td className="py-3 px-3">
+                                {(() => {
+                                  const st = m.status || 'installed';
+                                  if (st === 'downloading') {
+                                    return (
+                                      <span className="badge-info px-2 py-0.5 rounded-full text-[11px]">
+                                        Downloading
+                                      </span>
+                                    );
+                                  }
+                                  if (st === 'pending') {
+                                    return (
+                                      <span className="badge-warn px-2 py-0.5 rounded-full text-[11px]">
+                                        Pending
+                                      </span>
+                                    );
+                                  }
+                                  if (st === 'partial') {
+                                    return (
+                                      <span className="badge-warn px-2 py-0.5 rounded-full text-[11px]">
+                                        Partial
+                                      </span>
+                                    );
+                                  }
+                                  if (st === 'failed') {
+                                    return (
+                                      <span className="badge-err px-2 py-0.5 rounded-full text-[11px]">
+                                        Failed
+                                      </span>
+                                    );
+                                  }
+                                  return (
+                                    <span className={`${m.sha256_verified ? 'badge-ok' : 'badge-neutral'} px-2 py-0.5 rounded-full text-[11px]`}>
+                                      {m.sha256_verified ? 'SHA-256 Verified' : 'Installed'}
+                                    </span>
+                                  );
+                                })()}
+                              </td>
+                              <td className="py-3 px-4 text-right whitespace-nowrap space-x-1">
+                                {m.install_dir && (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      void api
+                                        .openLocalFolder(m.install_dir)
+                                        .catch((err) => notify(`Open folder failed: ${String(err)}`));
+                                    }}
+                                    className="btn-secondary p-1.5"
+                                    title="Open root folder"
+                                  >
+                                    <FolderOpen size={13} />
+                                  </button>
+                                )}
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void api
+                                      .deleteInstalledModel(m.id, false)
+                                      .then(() => api.listInstalledModels().then(setLibrary))
+                                      .then(() => notify('Removed entry from ModelDock catalog'));
+                                  }}
+                                  className="btn-secondary p-1.5"
+                                  title="Remove from catalog"
+                                >
+                                  <Trash size={13} />
+                                </button>
+                              </td>
+                            </tr>
+                            {isExpanded && (
+                              <tr style={{ background: 'var(--bg-canvas)', borderTop: '1px solid var(--border-hairline)' }}>
+                                <td colSpan={6} className="px-6 py-3">
+                                  <div className="space-y-2">
+                                    <div className="flex items-center justify-between gap-2 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                                      <span className="font-semibold uppercase tracking-wider">
+                                        Files &amp; Components ({m.content_items?.length || 0})
+                                      </span>
+                                      <span className="font-mono-tech truncate max-w-[60%]" title={m.install_dir}>
+                                        {m.install_dir}
+                                      </span>
+                                    </div>
+                                    {!m.content_items || m.content_items.length === 0 ? (
+                                      <div className="text-[11px] py-2" style={{ color: 'var(--text-subtle)' }}>
+                                        No files discovered yet.
+                                      </div>
+                                    ) : (
+                                      <div
+                                        className="rounded-md overflow-hidden"
+                                        style={{ border: '1px solid var(--border-hairline)', background: 'var(--bg-card)' }}
+                                      >
+                                        {m.content_items.map((item, fIdx) => (
+                                          <div
+                                            key={`${item.rel_path}-${fIdx}`}
+                                            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[11px]"
+                                            style={fIdx > 0 ? { borderTop: '1px solid var(--border-hairline)' } : undefined}
+                                          >
+                                            <div className="min-w-0 flex-1 space-y-0.5">
+                                              <div className="flex items-center gap-2 flex-wrap">
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    void api
+                                                      .openLocalFolder(item.folder_path)
+                                                      .catch((err) => notify(`Open folder failed: ${String(err)}`))
+                                                  }
+                                                  className="badge-neutral px-1.5 py-0.2 rounded font-mono-tech text-[10px] cursor-pointer hover:opacity-80"
+                                                  title={`Open folder: ${item.folder_path}`}
+                                                >
+                                                  {item.role}
+                                                </button>
+                                                <span className="font-mono-tech font-medium break-all" style={{ color: 'var(--text-primary)' }}>
+                                                  {item.name}
+                                                </span>
+                                              </div>
+                                              <div className="font-mono-tech text-[10px] truncate" style={{ color: 'var(--text-subtle)' }} title={item.folder_path}>
+                                                {item.rel_path}
+                                              </div>
+                                            </div>
+                                            <div className="flex items-center gap-2 shrink-0">
+                                              <span className="font-mono-tech" style={{ color: 'var(--text-muted)' }}>
+                                                {item.size_bytes > 0 ? formatBytes(item.size_bytes) : '—'}
+                                              </span>
+                                              <span
+                                                className={`${
+                                                  item.status === 'downloaded'
+                                                    ? 'badge-ok'
+                                                    : item.status === 'downloading'
+                                                      ? 'badge-info'
+                                                      : item.status === 'failed'
+                                                        ? 'badge-err'
+                                                        : 'badge-warn'
+                                                } px-1.5 py-0.2 rounded-full text-[10px] capitalize`}
+                                              >
+                                                {item.status}
+                                              </span>
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  void api
+                                                    .openLocalFolder(item.folder_path)
+                                                    .catch((err) => notify(`Open folder failed: ${String(err)}`))
+                                                }
+                                                className="btn-secondary p-1"
+                                                title={`Open ${item.folder_path}`}
+                                              >
+                                                <FolderOpen size={12} />
+                                              </button>
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
+                        );
+                      })}
                       {ollamaModels.map((om) => (
                         <tr key={`ol-${om.name}`} style={{ borderTop: '1px solid var(--border-hairline)' }}>
                           <td className="py-3 px-4 font-mono-tech font-medium" style={{ color: 'var(--text-primary)' }}>
